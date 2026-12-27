@@ -758,6 +758,26 @@ body.theme-light .statusbar { background: #3f7bf2; color: #fff; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #9fd3ff; }
 .status-dot.ok { background: #8be2b0; }
 .status-dot.error { background: #ffb0b0; }
+.statusbar-donate {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 5px;
+  padding: 2px 8px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.statusbar-donate:hover { background: rgba(255, 255, 255, 0.28); }
+.donate-body { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.donate-qr {
+  width: 220px; height: 220px;
+  image-rendering: pixelated;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 8px;
+}
+.donate-caption { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); text-align: center; }
 /* Modal */
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(10, 12, 18, 0.55);

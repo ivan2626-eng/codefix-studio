@@ -1988,6 +1988,11 @@ print("Promedio:", promedio(numeros))
       log('Configuración actualizada.', 'ok');
     });
 
+    // Donaciones
+    $('donateBtn').addEventListener('click', () => $('donateModal').classList.remove('hidden'));
+    $('closeDonateModalBtn').addEventListener('click', () => $('donateModal').classList.add('hidden'));
+    $('donateModal').addEventListener('click', (e) => { if (e.target === $('donateModal')) $('donateModal').classList.add('hidden'); });
+
     // Menus (simple)
     $('menuFileBtn').addEventListener('click', () => createNewFile());
     $('menuEditBtn').addEventListener('click', () => { editor.focus(); toast('Editor enfocado: escribe o pega tu código.'); });
@@ -1999,6 +2004,7 @@ print("Promedio:", promedio(numeros))
       if (e.key === 'Escape') {
         $('exportModal').classList.add('hidden');
         $('settingsModal').classList.add('hidden');
+        $('donateModal').classList.add('hidden');
       }
     });
   }

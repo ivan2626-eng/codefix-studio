@@ -347,6 +347,7 @@
         <span class="statusbar-item">UTF-8</span>
         <span class="statusbar-item" id="statusBarCursor">Ln 1, Col 1</span>
         <span class="statusbar-item" id="statusBarLang">JavaScript</span>
+        <button class="statusbar-item statusbar-donate" id="donateBtn" title="Apoyar el proyecto con una donación">♥ Donar</button>
         <span class="statusbar-item">CodeFix Studio</span>
       </div>
     </footer>
@@ -426,6 +427,26 @@
       </div>
       <div class="modal-footer">
         <button class="primary-btn" id="saveSettingsBtn">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Donate modal -->
+  <div class="modal-overlay hidden" id="donateModal">
+    <div class="modal modal-small">
+      <div class="modal-header">
+        <div>
+          <h3>Apoya CodeFix Studio</h3>
+          <p>Si te ha servido, puedes hacer una donación escaneando el QR.</p>
+        </div>
+        <button class="icon-btn icon-btn-ghost" id="closeDonateModalBtn" aria-label="Cerrar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body donate-body">
+        <img src="donate-qr-bitcoin.png" alt="Código QR de donaciones Bitcoin" class="donate-qr" />
+        <p class="donate-caption">Donaciones en Bitcoin · ¡Gracias por apoyar el proyecto!</p>
+        <p class="muted" style="text-align:center;">Código QR disponible también en el repositorio de GitHub.</p>
       </div>
     </div>
   </div>
