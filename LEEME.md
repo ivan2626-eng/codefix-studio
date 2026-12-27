@@ -1,0 +1,37 @@
+# CodeFix Studio
+
+Editor de código estilo Visual Studio Code que detecta fallos y ofrece correcciones con un clic, sugerencias de escritura en el panel derecho y exportación a tu IA favorita.
+
+## Cómo abrirlo como aplicación de escritorio
+
+Haz doble clic en el acceso directo **`CodeFix Studio`** que se creó en tu **Escritorio**.
+Se abre una ventana de aplicación independiente (sin barra de direcciones ni pestañas), con icono propio, servidor local propio y guardado automático. Al cerrar la ventana se detiene el servidor.
+
+También puedes usar `Abrir CodeFix Studio.bat` dentro de esta carpeta, o abrir `index.html` directamente en el navegador.
+
+### Archivos de la aplicación
+- `index.html`, `styles.css`, `app.js`: la interfaz y la lógica.
+- `CodeFixStudio.py`: lanzador de escritorio (servidor local + ventana de app).
+- `icon.ico`, `icon.png`, `make_icon.py`: icono de la aplicación.
+- `Abrir CodeFix Studio.bat`: lanzador alternativo sin consola.
+- Acceso directo en el Escritorio: `CodeFix Studio.lnk`.
+
+## Funciones
+
+- **Editor con pestañas y resaltado de sintaxis** para JavaScript, TypeScript, Python, HTML, CSS y JSON.
+- **Detección de fallos** (Analizar): errores de sintaxis, llaves/paréntesis sin cerrar, JSON inválido, comparaciones `==`/`!=`, `var`, `console.log`, `print` sin paréntesis, imágenes sin `alt`, metadatos HTML faltantes, etc.
+- **Correcciones rápidas**: cada fallo con solución automática aparece en el panel derecho (`Arreglar`) y puedes saltar a la línea del problema.
+- **Panel derecho de sugerencias**: sugerencias de escritura contextuales según el lenguaje y lo que estás escribiendo; haz clic para insertarlas en el cursor.
+- **Botón Ejecutar** (`Ctrl+Enter`): corre el código del editor y muestra la salida en el panel inferior (*Salida*).
+  - JavaScript y TypeScript: se ejecutan aislados en el navegador capturando `console.log` y errores.
+  - Python: se ejecuta en el equipo mediante el servidor local de la app de escritorio (máximo 8 s).
+  - HTML y CSS: se muestra una **vista previa** en vivo.
+  - JSON: se valida y muestra un resumen formateado.
+- **Escribe y convierte a código** (pestaña del panel inferior): describe en español lo que quieres (por ejemplo *«imprimir los pares del 1 al 10»* o *«crear una función que sume dos números»*) y genera código en el lenguaje activo. Puedes insertarlo, reemplazar el editor o enviar la descripción a tu IA favorita.
+- **Exportar a tu IA favorita**: ChatGPT, Claude, Gemini o GitHub Copilot. Genera un paquete con tu instrucción, nombre/lenguaje del archivo, lista de fallos y el código; lo copia al portapapeles y abre la plataforma.
+- **Tema oscuro / claro** con un botón en la barra superior.
+- **Búsqueda dual**: en el código del archivo actual (con lista de coincidencias y salto a línea) o en el navegador (Google) desde la barra superior.
+- **Atajos**: `Ctrl+Enter` ejecuta el código, `Ctrl+F` busca en el archivo, `Ctrl+S` guarda en el navegador, `Tab` inserta 2 espacios, `Esc` cierra ventanas.
+- **Configuración rápida**: tamaño de fuente, ajuste de línea, análisis automático y visibilidad de sugerencias.
+
+Todo se guarda automáticamente en `localStorage` del navegador.

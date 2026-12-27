@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.pyo
+.perfil-edge/
+.DS_Store
