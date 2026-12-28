@@ -17,6 +17,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import socket
 import subprocess
@@ -269,6 +270,47 @@ class QuietHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    MEDIA_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".mp4", ".webm", ".mov"}
+
+    def _collect_python_media(self, tmp, stdout, stderr, before_names):
+        """Recoge imágenes/videos creados por el código Python para mostrarlos en la vista previa."""
+        candidates = []
+        for folder in (Path(tmp), GENERATED_DIR):
+            try:
+                for p in folder.iterdir():
+                    if not p.is_file():
+                        continue
+                    if folder == GENERATED_DIR and p.name in before_names:
+                        continue
+                    if p.suffix.lower() in self.MEDIA_EXTS and p.stat().st_size > 100:
+                        candidates.append(p)
+            except Exception:
+                pass
+        for text in (stdout, stderr):
+            for m in re.finditer(r'(?:[A-Za-z]:[\\/]|[\\/])[^\s"\'<>]+?\.(?:png|jpe?g|gif|webp|bmp|svg|mp4|webm|mov)', text, re.I):
+                p = Path(m.group(0))
+                if p.is_file() and p.stat().st_size > 100:
+                    candidates.append(p)
+        media = []
+        seen = set()
+        for p in candidates:
+            key = str(p.resolve())
+            if key in seen:
+                continue
+            seen.add(key)
+            ext = p.suffix.lower()
+            dest = GENERATED_DIR / f"py_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+            try:
+                if p.resolve() != dest.resolve():
+                    shutil.copy2(p, dest)
+                kind = "video" if ext in (".mp4", ".webm", ".mov") else "image"
+                media.append({"kind": kind, "file": str(dest), "url": f"/generated/{dest.name}"})
+                if len(media) >= 6:
+                    break
+            except Exception:
+                pass
+        return media
+
     def _generate_image(self, prompt):
         slug = "imagen_" + str(int(time.time()))
         out_path = GENERATED_DIR / f"{slug}_{uuid.uuid4().hex[:6]}.png"
@@ -419,11 +461,16 @@ class QuietHandler(SimpleHTTPRequestHandler):
                 if language != "python":
                     self.send_json({"stdout": "", "stderr": "Unsupported language", "returncode": -1, "timedOut": False}, status=400)
                     return
+                before_names = {p.name for p in GENERATED_DIR.iterdir() if p.is_file()}
+                env = os.environ.copy()
+                env["CF_MEDIA_DIR"] = str(GENERATED_DIR)
+                env["MPLBACKEND"] = "Agg"
                 with tempfile.TemporaryDirectory(prefix="codefix_") as tmp:
                     try:
                         proc = subprocess.run(
                             [sys.executable, "-I", "-c", code],
                             cwd=tmp,
+                            env=env,
                             capture_output=True,
                             text=True,
                             encoding="utf-8",
@@ -443,8 +490,9 @@ class QuietHandler(SimpleHTTPRequestHandler):
                             "returncode": -1,
                             "timedOut": True,
                         }
+                    result["media"] = self._collect_python_media(tmp, result["stdout"], result["stderr"], before_names)
             except Exception as e:
-                result = {"stdout": "", "stderr": str(e), "returncode": -1, "timedOut": False}
+                result = {"stdout": "", "stderr": str(e), "returncode": -1, "timedOut": False, "media": []}
             self.send_json(result)
             return
 

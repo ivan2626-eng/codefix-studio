@@ -1533,6 +1533,7 @@ print("Promedio:", promedio(numeros))
     if (!code.trim()) { toast('El editor está vacío.'); return; }
 
     running = true;
+    previewPinnedMedia = false;
     switchBottom('output');
     switchRight('preview');
     $('outputPreviewWrap').classList.add('hidden');
@@ -1554,7 +1555,17 @@ print("Promedio:", promedio(numeros))
         appendOutput('✓ Ejecución finalizada.', 'ok');
       } else if (file.language === 'python') {
         const res = await runPythonOnServer(code);
-        if (res) showPythonPreview(res);
+        if (res) {
+          showPythonPreview(res);
+          const media = res.media || [];
+          if (media.length) {
+            media.forEach(m => appendOutput('Archivo creado: ' + m.file, 'ok'));
+            const first = media[0];
+            const url = first.url + '?t=' + Date.now();
+            showPreviewMedia(first.kind, url, 'Creado por tu código Python', first.file);
+            openMediaViewer({ kind: first.kind, url, file: first.file });
+          }
+        }
       } else if (file.language === 'html') {
         showHtmlPreview(code);
         appendOutput('✓ Vista previa HTML generada.', 'ok');
@@ -1587,6 +1598,7 @@ print("Promedio:", promedio(numeros))
   let previewTimer = null;
   let lastPreviewMediaUrl = '';
   let lastMediaInfo = null;
+  let previewPinnedMedia = false;
 
   function switchRight(tab) {
     $$('.right-tab').forEach(t => t.classList.toggle('active', t.dataset.right === tab));
@@ -1701,8 +1713,7 @@ print("Promedio:", promedio(numeros))
     $('livePreviewFrame').classList.remove('hidden');
     if (file.language === 'python') {
       previewToken = '';
-      showPreviewMessage('Ejecutando Python...');
-      refreshPythonPreview(code);
+      showPreviewMessage('Pulsa «Ejecutar» (Ctrl+Enter) para ver la salida y las imágenes que crea tu código Python.');
       return;
     }
     previewToken = 'cf_preview_' + Math.random().toString(36).slice(2);
@@ -1736,6 +1747,7 @@ print("Promedio:", promedio(numeros))
 
   function showPreviewMedia(kind, url, title, file) {
     previewMode = 'media';
+    previewPinnedMedia = true;
     lastPreviewMediaUrl = url;
     lastMediaInfo = { kind, url, file: file || '', title: title || (kind === 'image' ? 'Imagen creada' : 'Video creado') };
     switchRight('preview');
@@ -1802,7 +1814,7 @@ print("Promedio:", promedio(numeros))
     previewDirty = true;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
-      if (!$('rightPreviewBody').classList.contains('hidden')) renderLivePreview();
+      if (!previewPinnedMedia && !$('rightPreviewBody').classList.contains('hidden')) renderLivePreview();
     }, 900);
   }
 
@@ -2300,7 +2312,15 @@ print("Promedio:", promedio(numeros))
         if ($('previewVideo').classList.contains('hidden')) $('previewImage').src = lastPreviewMediaUrl + '?t=' + Date.now();
         else { $('previewVideo').src = lastPreviewMediaUrl; $('previewVideo').load(); }
       } else {
-        renderLivePreview();
+        previewPinnedMedia = false;
+        const file = getActiveFile();
+        if (file && file.language === 'python') {
+          $('previewFooter').innerHTML = '';
+          showPreviewMessage('Ejecutando Python...');
+          refreshPythonPreview($('codeEditor').value);
+        } else {
+          renderLivePreview();
+        }
       }
       toast('Vista previa actualizada.');
     });
