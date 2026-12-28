@@ -344,6 +344,7 @@ print("Promedio:", promedio(numeros))
     $('statusLang').textContent = labelForLang(file.language);
     $('statusBarLang').textContent = labelForLang(file.language);
     syncEditorUI();
+    markPreviewDirty();
   }
 
   function syncEditorUI() {
@@ -1521,6 +1522,7 @@ print("Promedio:", promedio(numeros))
     if (res.timedOut) throw new Error('Tiempo de ejecución agotado (8 s).');
     if (res.returncode !== 0) throw new Error('El programa terminó con código ' + res.returncode + '.');
     appendOutput('✓ Ejecución finalizada.', 'ok');
+    return res;
   }
 
   async function runCurrentCode() {
@@ -1532,10 +1534,18 @@ print("Promedio:", promedio(numeros))
 
     running = true;
     switchBottom('output');
+    switchRight('preview');
     $('outputPreviewWrap').classList.add('hidden');
     $('outputLog').innerHTML = '';
     appendOutput(`▶ Ejecutando ${file.name} (${labelForLang(file.language)})...`);
     $('statusBarMessage').textContent = 'Ejecutando...';
+    if (file.language === 'python') {
+      $('previewTitle').textContent = 'Lo que crea tu código · ' + file.name;
+      $('previewFooter').innerHTML = '';
+      showPreviewMessage('Ejecutando Python...');
+    } else {
+      renderLivePreview();
+    }
 
     try {
       if (file.language === 'javascript' || file.language === 'typescript') {
@@ -1543,7 +1553,8 @@ print("Promedio:", promedio(numeros))
         await runInIframe(file.language === 'typescript' ? stripSimpleTypes(code) : code);
         appendOutput('✓ Ejecución finalizada.', 'ok');
       } else if (file.language === 'python') {
-        await runPythonOnServer(code);
+        const res = await runPythonOnServer(code);
+        if (res) showPythonPreview(res);
       } else if (file.language === 'html') {
         showHtmlPreview(code);
         appendOutput('✓ Vista previa HTML generada.', 'ok');
@@ -1562,10 +1573,194 @@ print("Promedio:", promedio(numeros))
     } catch (err) {
       appendOutput('✖ ' + (err && err.message ? err.message : String(err)), 'error');
       log(`Error al ejecutar ${file.name}: ${err && err.message ? err.message : err}`, 'error');
+      appendPreviewLine('✖ ' + (err && err.message ? err.message : String(err)), 'error');
     } finally {
       running = false;
       runAnalysis(false);
     }
+  }
+
+  // ---------- Panel derecho: vista de lo creado con el código ----------
+  let previewToken = '';
+  let previewMode = 'code';
+  let previewDirty = false;
+  let previewTimer = null;
+  let lastPreviewMediaUrl = '';
+
+  function switchRight(tab) {
+    $$('.right-tab').forEach(t => t.classList.toggle('active', t.dataset.right === tab));
+    $('rightSuggestionsBody').classList.toggle('hidden', tab !== 'suggestions');
+    $('rightPreviewBody').classList.toggle('hidden', tab !== 'preview');
+    $('refreshSuggestionsBtn').classList.toggle('hidden', tab !== 'suggestions');
+    if (tab === 'preview' && (previewDirty || (!previewMode || previewMode === 'code') && !$('livePreviewFrame').srcdoc)) renderLivePreview();
+  }
+
+  function appendPreviewLine(text, cls = '') {
+    const el = $('previewFooter');
+    const line = document.createElement('div');
+    if (cls) line.className = 'log-' + cls;
+    line.textContent = text;
+    el.appendChild(line);
+    while (el.childNodes.length > 40) el.removeChild(el.firstChild);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setPreviewEmpty(show) {
+    $('previewEmpty').classList.toggle('hidden', !show);
+    if (show) {
+      $('livePreviewFrame').classList.add('hidden');
+      $('previewMedia').classList.add('hidden');
+    }
+  }
+
+  function buildStyledDoc(bodyHtml) {
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><style>' +
+      'body{margin:0;padding:14px;background:#f7f8fa;color:#2b303a;font:13px/1.6 Segoe UI,Arial,sans-serif}' +
+      'pre{margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.6 Consolas,monospace}' +
+      '</style></head><body>' + bodyHtml + '</body></html>';
+  }
+
+  function showPreviewMessage(text, cls = '') {
+    previewMode = 'code';
+    $('previewMedia').classList.add('hidden');
+    $('previewEmpty').classList.add('hidden');
+    $('livePreviewFrame').classList.remove('hidden');
+    $('livePreviewFrame').srcdoc = buildStyledDoc('<pre>' + esc(text) + '</pre>');
+    if (cls) appendPreviewLine(text, cls);
+  }
+
+  function buildPreviewDoc(code, language, token) {
+    if (language === 'html') return code;
+    if (language === 'css') {
+      return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><style>' +
+        code.replace(/<\/style/gi, '<\\/style') +
+        '</style></head><body>' +
+        '<div class="card demo"><h1>Título de ejemplo</h1><p>Texto para probar los estilos.</p>' +
+        '<button class="button btn">Botón</button><ul><li>Elemento uno</li><li>Elemento dos</li></ul></div>' +
+        '</body></html>';
+    }
+    if (language === 'json') {
+      try {
+        return buildStyledDoc('<pre>' + esc(JSON.stringify(JSON.parse(code), null, 2)) + '</pre>');
+      } catch (e) {
+        return buildStyledDoc('<p style="color:#c0392b">JSON inválido: ' + esc(e.message) + '</p>');
+      }
+    }
+    if (language === 'javascript' || language === 'typescript') {
+      const runnable = language === 'typescript' ? stripSimpleTypes(code) : code;
+      const safeCode = runnable.replace(/<\/script/gi, '<\\/script');
+      const shim = [
+        '(function(){',
+        `var TOKEN=${JSON.stringify(token)};`,
+        'function send(type,text,level){parent.postMessage({__cfPreview:TOKEN,type:type,text:text,level:level},"*");}',
+        'function fmt(v){if(typeof v==="string")return v;if(v instanceof Error)return v.name+": "+v.message;try{return JSON.stringify(v,null,2);}catch(e){return String(v);}}',
+        '["log","info","warn","error","table"].forEach(function(k){console[k]=function(){send("line",(k==="warn"||k==="error"?"✖ ":"")+Array.prototype.map.call(arguments,fmt).join(" "),k);};});',
+        'window.onerror=function(m,s,l){send("line",String(m)+(l?" (línea "+l+")":""),"error");return true;};',
+        'window.onunhandledrejection=function(e){send("line","Promesa rechazada: "+fmt(e.reason),"error");};',
+        'try{',
+        safeCode,
+        '}catch(err){send("line",(err&&err.name?err.name+": ":"")+(err&&err.message?err.message:String(err)),"error");}',
+        'send("done","");',
+        '})();'
+      ].join('\n');
+      return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><style>' +
+        'body{margin:0;padding:10px;background:#fff;color:#1f2430;font:13px/1.5 Segoe UI,Arial,sans-serif}' +
+        'canvas,svg,img,video{max-width:100%}</style></head><body><script>' + shim + '<' + '/script></body></html>';
+    }
+    return buildStyledDoc('<p>Este lenguaje no tiene vista visual. Pulsa <strong>Ejecutar</strong> para ver el resultado.</p>');
+  }
+
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.__cfPreview !== previewToken) return;
+    if (e.source !== $('livePreviewFrame').contentWindow) return;
+    if (d.type === 'line') appendPreviewLine(d.text, d.level === 'error' ? 'error' : d.level === 'warn' ? 'warn' : '');
+    else if (d.type === 'done') appendPreviewLine('✓ Vista previa actualizada.', 'ok');
+  });
+
+  function renderLivePreview() {
+    const file = getActiveFile();
+    if (!file) return;
+    const code = $('codeEditor').value;
+    previewDirty = false;
+    $('previewTitle').textContent = 'Lo que crea tu código · ' + file.name;
+    $('previewFooter').innerHTML = '';
+    $('previewMedia').classList.add('hidden');
+    $('previewImage').classList.add('hidden');
+    $('previewVideo').classList.add('hidden');
+    $('previewVideo').pause();
+    $('previewVideo').removeAttribute('src');
+    if (!code.trim()) {
+      setPreviewEmpty(true);
+      return;
+    }
+    previewMode = 'code';
+    $('previewEmpty').classList.add('hidden');
+    $('livePreviewFrame').classList.remove('hidden');
+    if (file.language === 'python') {
+      previewToken = '';
+      showPreviewMessage('Ejecutando Python...');
+      refreshPythonPreview(code);
+      return;
+    }
+    previewToken = 'cf_preview_' + Math.random().toString(36).slice(2);
+    $('livePreviewFrame').srcdoc = buildPreviewDoc(code, file.language, previewToken);
+  }
+
+  async function refreshPythonPreview(code) {
+    try {
+      const response = await fetch('/api/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: 'python', code })
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      showPythonPreview(await response.json());
+    } catch (e) {
+      showPreviewMessage('No se pudo ejecutar Python: abre la app desde el acceso directo «CodeFix Studio» del Escritorio.', 'warn');
+    }
+  }
+
+  function showPythonPreview(res) {
+    if (previewMode !== 'code') return;
+    const out = (res.stdout || '') + (res.stderr ? (res.stdout ? '\n' : '') + res.stderr : '');
+    const ok = res.returncode === 0 && !res.timedOut;
+    const status = res.timedOut ? 'Tiempo agotado (8 s)' :
+      (ok ? '✓ Ejecución finalizada' : '✖ Código de salida ' + res.returncode);
+    $('previewFooter').innerHTML = '';
+    appendPreviewLine(status, ok ? 'ok' : 'error');
+    showPreviewMessage(out.trim() ? out : '(Sin salida textual)');
+  }
+
+  function showPreviewMedia(kind, url, title) {
+    previewMode = 'media';
+    lastPreviewMediaUrl = url;
+    switchRight('preview');
+    $('previewTitle').textContent = title || (kind === 'image' ? 'Imagen creada' : 'Video creado');
+    $('previewFooter').innerHTML = '';
+    $('previewEmpty').classList.add('hidden');
+    $('livePreviewFrame').classList.add('hidden');
+    $('previewMedia').classList.remove('hidden');
+    if (kind === 'image') {
+      $('previewVideo').classList.add('hidden');
+      $('previewVideo').pause();
+      $('previewVideo').removeAttribute('src');
+      $('previewImage').src = url;
+      $('previewImage').classList.remove('hidden');
+    } else {
+      $('previewImage').classList.add('hidden');
+      $('previewVideo').src = url;
+      $('previewVideo').classList.remove('hidden');
+      $('previewVideo').load();
+    }
+  }
+
+  function markPreviewDirty() {
+    previewDirty = true;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      if (!$('rightPreviewBody').classList.contains('hidden')) renderLivePreview();
+    }, 900);
   }
 
   // ---------- Texto -> Código / Imagen / Video ----------
@@ -1836,6 +2031,7 @@ print("Promedio:", promedio(numeros))
       if (!res.ok || !data.ok) throw new Error(data.error || ('Error HTTP ' + res.status));
       const src = data.url + '?t=' + Date.now();
       showMediaResult(kind, src, `Archivo: ${data.file || ''}${data.source ? ' · origen: ' + data.source : ''}`, data.file || '');
+      showPreviewMedia(kind, src, kind === 'image' ? 'Imagen creada' : 'Video creado');
       setGenStatus(kind === 'image' ? 'Imagen lista' : 'Video listo', 'ok');
       log(`${label.charAt(0).toUpperCase() + label.slice(1)} generada: ${data.file || data.url}`, 'ok');
       toast(`${label.charAt(0).toUpperCase() + label.slice(1)} generada correctamente.`);
@@ -1867,6 +2063,7 @@ print("Promedio:", promedio(numeros))
     }, 420);
 
     editor.addEventListener('input', debouncedAnalyze);
+    editor.addEventListener('input', markPreviewDirty);
     editor.addEventListener('scroll', () => {
       $('highlightOverlay').scrollTop = editor.scrollTop;
       $('highlightOverlay').scrollLeft = editor.scrollLeft;
@@ -2049,6 +2246,33 @@ print("Promedio:", promedio(numeros))
 
     // Bottom tabs
     $$('.panel-tab').forEach(tab => tab.addEventListener('click', () => switchBottom(tab.dataset.bottom)));
+
+    // Right panel tabs and preview controls
+    $$('.right-tab').forEach(tab => tab.addEventListener('click', () => switchRight(tab.dataset.right)));
+    $('previewToggleBtn').addEventListener('click', () => {
+      const current = $('rightSuggestionsBody').classList.contains('hidden') ? 'preview' : 'suggestions';
+      switchRight(current === 'suggestions' ? 'preview' : 'suggestions');
+    });
+    $('previewRefreshBtn').addEventListener('click', () => {
+      if (previewMode === 'media' && lastPreviewMediaUrl) {
+        if ($('previewVideo').classList.contains('hidden')) $('previewImage').src = lastPreviewMediaUrl + '?t=' + Date.now();
+        else { $('previewVideo').src = lastPreviewMediaUrl; $('previewVideo').load(); }
+      } else {
+        renderLivePreview();
+      }
+      toast('Vista previa actualizada.');
+    });
+    $('previewPopoutBtn').addEventListener('click', () => {
+      if (previewMode === 'media' && lastPreviewMediaUrl) {
+        window.open(lastPreviewMediaUrl, '_blank');
+        return;
+      }
+      const doc = $('livePreviewFrame').srcdoc;
+      if (!doc) { toast('Aún no hay vista previa para abrir.'); return; }
+      const url = URL.createObjectURL(new Blob([doc], { type: 'text/html;charset=utf-8' }));
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    });
 
     // Refresh suggestions
     $('refreshSuggestionsBtn').addEventListener('click', () => {

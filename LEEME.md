@@ -21,7 +21,9 @@ También puedes usar `Abrir CodeFix Studio.bat` dentro de esta carpeta, o abrir 
 - **Editor con pestañas y resaltado de sintaxis** para JavaScript, TypeScript, Python, HTML, CSS y JSON.
 - **Detección de fallos** (Analizar): errores de sintaxis, llaves/paréntesis sin cerrar, JSON inválido, comparaciones `==`/`!=`, `var`, `console.log`, `print` sin paréntesis, imágenes sin `alt`, metadatos HTML faltantes, etc.
 - **Correcciones rápidas**: cada fallo con solución automática aparece en el panel derecho (`Arreglar`) y puedes saltar a la línea del problema.
-- **Panel derecho de sugerencias**: sugerencias de escritura contextuales según el lenguaje y lo que estás escribiendo; haz clic para insertarlas en el cursor.
+- **Panel derecho con dos pestañas**:
+  - *Sugerencias*: correcciones rápidas y sugerencias de escritura contextuales según el lenguaje y lo que estás escribiendo; haz clic para insertarlas en el cursor.
+  - *Vista previa* (también con el botón **Vista previa** de la barra superior): ventana que muestra **lo que se ha creado con el código** en vivo. HTML se renderiza tal cual; CSS se aplica a una página de ejemplo; JavaScript/TypeScript muestran los elementos que crean (canvas, DOM) y la consola; Python muestra la salida de ejecución; JSON se muestra formateado. Al generar una imagen o un video también se muestran aquí, con opciones de **Actualizar** y **Abrir** en otra pestaña.
 - **Botón Ejecutar** (`Ctrl+Enter`): corre el código del editor y muestra la salida en el panel inferior (*Salida*).
   - JavaScript y TypeScript: se ejecutan aislados en el navegador capturando `console.log` y errores.
   - Python: se ejecuta en el equipo mediante el servidor local de la app de escritorio (máximo 8 s).
