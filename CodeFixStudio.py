@@ -15,6 +15,7 @@ El servidor ofrece:
 import hashlib
 import json
 import math
+import base64
 import os
 import random
 import re
@@ -494,6 +495,31 @@ class QuietHandler(SimpleHTTPRequestHandler):
             except Exception as e:
                 result = {"stdout": "", "stderr": str(e), "returncode": -1, "timedOut": False, "media": []}
             self.send_json(result)
+            return
+
+        if path == "/api/save-image-data":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                data_url = str(data.get("dataUrl", ""))
+                name_hint = os.path.basename(str(data.get("nameHint", "imagen_3d.png"))).strip() or "imagen_3d.png"
+                if not name_hint.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                    name_hint += ".png"
+                m = re.match(r"^data:image/(png|jpeg|webp);base64,(.+)$", data_url, re.DOTALL)
+                if not m:
+                    self.send_json({"ok": False, "error": "Formato de imagen no válido."}, status=400)
+                    return
+                raw = base64.b64decode(m.group(2))
+                if len(raw) < 100:
+                    self.send_json({"ok": False, "error": "La imagen generada está vacía."}, status=400)
+                    return
+                ext = "." + ("jpg" if m.group(1) == "jpeg" else m.group(1))
+                out_path = GENERATED_DIR / f"img3d_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+                out_path.write_bytes(raw)
+                self.send_json({"ok": True, "kind": "image", "file": str(out_path),
+                                "url": f"/generated/{out_path.name}", "source": "threejs"})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)}, status=500)
             return
 
         if path == "/api/open-generated":

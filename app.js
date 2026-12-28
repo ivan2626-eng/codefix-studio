@@ -2086,6 +2086,7 @@ print("Promedio:", promedio(numeros))
     const label = kind === 'image' ? 'imagen' : 'video';
     setGenStatus(`Generando ${label}...`, 'busy');
     $('generateImageBtn').disabled = true;
+    $('generate3dBtn').disabled = true;
     $('generateVideoBtn').disabled = true;
     $('generateCodeBtn').disabled = true;
     log(`Generando ${label}: "${raw.slice(0, 80)}"`);
@@ -2111,6 +2112,264 @@ print("Promedio:", promedio(numeros))
       toast(`No se pudo generar la ${label}. ${msg.includes('Failed to fetch') ? 'Abre la app desde el acceso directo del Escritorio.' : ''}`);
     } finally {
       $('generateImageBtn').disabled = false;
+      $('generate3dBtn').disabled = false;
+      $('generateVideoBtn').disabled = false;
+      $('generateCodeBtn').disabled = false;
+    }
+  }
+
+  function build3DCode(prompt) {
+    const safe = String(prompt || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Imagen 3D realista - Three.js</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; color: #e6edf3; font-family: Segoe UI, Arial, sans-serif; }
+    #ui { position: fixed; top: 10px; left: 10px; z-index: 10; background: rgba(0,0,0,.45); padding: 10px 12px; border-radius: 10px; backdrop-filter: blur(6px); }
+    #ui p { margin: 0 0 8px; font-size: 12px; opacity: .9; max-width: 340px; }
+    button { background: #2f81f7; color: #fff; border: 0; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #4493ff; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <p><strong>Prompt:</strong> ${safe}</p>
+    <button id="saveBtn">Guardar imagen PNG</button>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xbfd7ea);
+    scene.fog = new THREE.Fog(0xbfd7ea, 12, 38);
+
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(5.5, 3.5, 6.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    // Iluminación tipo estudio para aspecto realista
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    scene.add(new THREE.HemisphereLight(0xddeeff, 0x445522, 0.55));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+    sun.position.set(6, 10, 4);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 40;
+    sun.shadow.camera.left = -10; sun.shadow.camera.right = 10;
+    sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -10;
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x9ecbff, 0.8);
+    fill.position.set(-6, 4, -3);
+    scene.add(fill);
+
+    // Suelo con sombra suave
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(10, 80),
+      new THREE.MeshStandardMaterial({ color: 0xd8dbe2, roughness: 0.95, metalness: 0.0 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Objeto principal (material físico realista)
+    const main = new THREE.Mesh(
+      new THREE.SphereGeometry(1.2, 96, 96),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x7cc6ff, metalness: 0.15, roughness: 0.18,
+        clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.0
+      })
+    );
+    main.position.set(0, 1.2, 0);
+    main.castShadow = true; main.receiveShadow = true;
+    scene.add(main);
+
+    // Aro metálico decorativo
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.08, 32, 120),
+      new THREE.MeshStandardMaterial({ color: 0xffd38a, metalness: 1.0, roughness: 0.25 })
+    );
+    ring.position.set(0, 1.2, 0);
+    ring.rotation.x = Math.PI / 2.4;
+    ring.castShadow = true;
+    scene.add(ring);
+
+    // Pequeños detalles para dar profundidad
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.05 });
+    for (let i = 0; i < 18; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), boxMat);
+      const a = (i / 18) * Math.PI * 2;
+      b.position.set(Math.cos(a) * 3.2, 0.18, Math.sin(a) * 3.2);
+      b.rotation.y = a;
+      b.castShadow = true; b.receiveShadow = true;
+      scene.add(b);
+    }
+
+    // Cámara orbital sencilla
+    let isDown = false, lastX = 0, lastY = 0, theta = 0.7, phi = 1.0, radius = 9;
+    function updateCamera() {
+      phi = Math.max(0.35, Math.min(1.45, phi));
+      camera.position.set(
+        radius * Math.sin(phi) * Math.cos(theta),
+        radius * Math.cos(phi),
+        radius * Math.sin(phi) * Math.sin(theta)
+      );
+      camera.lookAt(0, 1.0, 0);
+    }
+    addEventListener('pointerdown', e => { isDown = true; lastX = e.clientX; lastY = e.clientY; });
+    addEventListener('pointerup', () => isDown = false);
+    addEventListener('pointermove', e => {
+      if (!isDown) return;
+      theta -= (e.clientX - lastX) * 0.005;
+      phi -= (e.clientY - lastY) * 0.005;
+      lastX = e.clientX; lastY = e.clientY;
+      updateCamera();
+    });
+    addEventListener('wheel', e => { radius = Math.max(4, Math.min(18, radius + e.deltaY * 0.01)); updateCamera(); }, { passive: true });
+
+    document.getElementById('saveBtn').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const a = document.createElement('a');
+      a.download = 'imagen-3d-realista.png';
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+    });
+
+    function animate(t) {
+      requestAnimationFrame(animate);
+      main.position.y = 1.2 + Math.sin(t * 0.0012) * 0.08;
+      ring.rotation.z += 0.003;
+      ring.rotation.x += 0.0015;
+      renderer.render(scene, camera);
+    }
+    updateCamera();
+    animate(0);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>`;
+  }
+
+  async function generate3DImage() {
+    const raw = $('promptToCodeInput').value.trim();
+    if (!raw) { toast('Escribe primero qué quieres generar en 3D.'); $('promptToCodeInput').focus(); return; }
+    setGenStatus('Renderizando imagen 3D con Three.js...', 'busy');
+    $('generateImageBtn').disabled = true;
+    $('generate3dBtn').disabled = true;
+    $('generateVideoBtn').disabled = true;
+    $('generateCodeBtn').disabled = true;
+    log(`Generando imagen 3D: "${raw.slice(0, 80)}"`);
+
+    let cleanup = () => {};
+    try {
+      const mod = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+      const THREE = mod;
+      const w = 1280, h = 720;
+      const canvas = document.createElement('canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false });
+      renderer.setSize(w, h, false);
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xbfd7ea);
+      scene.fog = new THREE.Fog(0xbfd7ea, 12, 38);
+      const camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 100);
+      camera.position.set(5.5, 3.5, 6.5);
+      camera.lookAt(0, 1.0, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+      scene.add(new THREE.HemisphereLight(0xddeeff, 0x445522, 0.55));
+      const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+      sun.position.set(6, 10, 4);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0x9ecbff, 0.8);
+      fill.position.set(-6, 4, -3);
+      scene.add(fill);
+
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 80), new THREE.MeshStandardMaterial({ color: 0xd8dbe2, roughness: 0.95, metalness: 0.0 }));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+      const main = new THREE.Mesh(new THREE.SphereGeometry(1.2, 96, 96), new THREE.MeshPhysicalMaterial({ color: 0x7cc6ff, metalness: 0.15, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08 }));
+      main.position.set(0, 1.2, 0); main.castShadow = true; main.receiveShadow = true; scene.add(main);
+
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.08, 32, 120), new THREE.MeshStandardMaterial({ color: 0xffd38a, metalness: 1.0, roughness: 0.25 }));
+      ring.position.set(0, 1.2, 0); ring.rotation.x = Math.PI / 2.4; ring.rotation.z = 0.35; ring.castShadow = true; scene.add(ring);
+
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.05 });
+      for (let i = 0; i < 18; i++) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), boxMat);
+        const a = (i / 18) * Math.PI * 2;
+        b.position.set(Math.cos(a) * 3.2, 0.18, Math.sin(a) * 3.2);
+        b.rotation.y = a; b.castShadow = true; b.receiveShadow = true; scene.add(b);
+      }
+
+      renderer.render(scene, camera);
+      const dataUrl = canvas.toDataURL('image/png');
+
+      // Guardar archivo y mostrar en visor
+      let fileInfo = { url: dataUrl, file: '' };
+      try {
+        const saveRes = await fetch('/api/save-image-data', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl, nameHint: 'imagen_3d.png', prompt: raw })
+        });
+        const saved = await saveRes.json();
+        if (saveRes.ok && saved.ok) fileInfo = { url: saved.url + '?t=' + Date.now(), file: saved.file || '' };
+      } catch (e) { /* sin servidor: se muestra en memoria */ }
+
+      showMediaResult('image', fileInfo.url, `Archivo: ${fileInfo.file || '(vista previa en memoria)'} · origen: three.js (WebGL)`, fileInfo.file || '');
+      lastGeneratedCode = build3DCode(raw);
+      lastMedia = { kind: 'image', url: fileInfo.url, filePath: fileInfo.file || '', is3d: true };
+      $('generatedCode').textContent = lastGeneratedCode;
+      $('insertGeneratedBtn').disabled = false;
+      $('replaceGeneratedBtn').disabled = false;
+      $('genResultTitle').textContent = 'Imagen 3D (Three.js)';
+      showPreviewMedia('image', fileInfo.url, 'Imagen 3D creada (Three.js)', fileInfo.file || '');
+      openMediaViewer({ kind: 'image', url: fileInfo.url, file: fileInfo.file || '' });
+      setGenStatus('Imagen 3D lista', 'ok');
+      log('Imagen 3D generada con Three.js.', 'ok');
+      toast('Imagen 3D realista generada. También tienes el código Three.js listo para insertar.');
+
+      cleanup = () => {
+        renderer.dispose();
+        scene.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) { (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m.dispose()); }
+        });
+      };
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      setGenStatus('Error al generar 3D', 'error');
+      log(`Error generando imagen 3D: ${msg}`, 'error');
+      toast('No se pudo generar la imagen 3D. ' + (msg.includes('Failed to fetch') ? 'Necesitas conexión para cargar Three.js la primera vez.' : msg));
+    } finally {
+      cleanup();
+      $('generateImageBtn').disabled = false;
+      $('generate3dBtn').disabled = false;
       $('generateVideoBtn').disabled = false;
       $('generateCodeBtn').disabled = false;
     }
@@ -2218,6 +2477,7 @@ print("Promedio:", promedio(numeros))
     // Texto -> Código / Imagen / Video
     $('generateCodeBtn').addEventListener('click', generateFromPrompt);
     $('generateImageBtn').addEventListener('click', () => generateMedia('image'));
+    $('generate3dBtn').addEventListener('click', generate3DImage);
     $('generateVideoBtn').addEventListener('click', () => generateMedia('video'));
     $('promptToCodeInput').addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generateFromPrompt();
@@ -2261,12 +2521,13 @@ print("Promedio:", promedio(numeros))
       const file = getActiveFile();
       if (file) {
         file.content = lastGeneratedCode;
-        // El código que acompaña a imágenes/videos generados es Python
+        // El código que acompaña a lo generado: Python (imagen/video) o HTML (Three.js 3D)
         if (lastMedia && lastMedia.kind) {
-          file.language = 'python';
-          $('languageSelect').value = 'python';
-          $('statusLang').textContent = labelForLang('python');
-          $('statusBarLang').textContent = labelForLang('python');
+          const lang = lastMedia.is3d ? 'html' : 'python';
+          file.language = lang;
+          $('languageSelect').value = lang;
+          $('statusLang').textContent = labelForLang(lang);
+          $('statusBarLang').textContent = labelForLang(lang);
         }
       }
       persist();
