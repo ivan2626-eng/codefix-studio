@@ -27,7 +27,11 @@ También puedes usar `Abrir CodeFix Studio.bat` dentro de esta carpeta, o abrir 
   - Python: se ejecuta en el equipo mediante el servidor local de la app de escritorio (máximo 8 s).
   - HTML y CSS: se muestra una **vista previa** en vivo.
   - JSON: se valida y muestra un resumen formateado.
-- **Escribe y convierte a código** (pestaña del panel inferior): describe en español lo que quieres (por ejemplo *«imprimir los pares del 1 al 10»* o *«crear una función que sume dos números»*) y genera código en el lenguaje activo. Puedes insertarlo, reemplazar el editor o enviar la descripción a tu IA favorita.
+- **Escribe y convierte a código** (pestaña del panel inferior): introduce en el mismo cuadro lo que quieres y pulsa:
+  - **Convertir a código** (`Ctrl+Enter`): genera código en el lenguaje activo (*«imprimir los pares del 1 al 10»*, *«crear una función que sume dos números»*); puedes insertarlo, reemplazar el editor o enviar la descripción a tu IA favorita.
+  - **Generar imagen**: genera una imagen con tu descripción, la muestra en el panel derecho y ofrece **Abrir archivo** y **Copiar ruta**.
+  - **Generar video**: genera un video animado y lo reproduce en el panel derecho.
+  - También hay ejemplos rápidos con el tipo de resultado (código, imagen, video). Si el servicio en línea falla, se genera una versión local sin conexión (imagen procedural y video animado con ffmpeg). Los archivos quedan en `%LOCALAPPDATA%\CodeFixStudio\generated`.
 - **Exportar a tu IA favorita**: ChatGPT, Claude, Gemini o GitHub Copilot. Genera un paquete con tu instrucción, nombre/lenguaje del archivo, lista de fallos y el código; lo copia al portapapeles y abre la plataforma.
 - **Tema oscuro / claro** con un botón en la barra superior.
 - **Búsqueda dual**: en el código del archivo actual (con lista de coincidencias y salto a línea) o en el navegador (Google) desde la barra superior.

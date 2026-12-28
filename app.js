@@ -1568,8 +1568,9 @@ print("Promedio:", promedio(numeros))
     }
   }
 
-  // ---------- Texto -> Código ----------
+  // ---------- Texto -> Código / Imagen / Video ----------
   let lastGeneratedCode = '';
+  let lastMedia = null;
 
   function normalizeText(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1754,6 +1755,54 @@ print("Promedio:", promedio(numeros))
       : comment + `function main() {\n  // TODO: ${originalPrompt.trim().replace(/[\r\n]+/g, ' ').slice(0, 90)}\n  console.log("Hola desde CodeFix Studio");\n}\n\nmain();\n`;
   }
 
+  function setGenStatus(msg, cls) {
+    const el = $('genStatus');
+    el.textContent = msg || '';
+    el.className = 'gen-status' + (cls ? ' ' + cls : '');
+  }
+
+  function showCodeResult(code) {
+    lastGeneratedCode = code;
+    lastMedia = null;
+    $('generatedCode').textContent = code;
+    $('generatedCodeBox').classList.remove('hidden');
+    $('mediaResult').classList.add('hidden');
+    $('generatedImage').classList.add('hidden');
+    $('generatedVideo').classList.add('hidden');
+    $('generatedVideo').pause();
+    $('generatedVideo').removeAttribute('src');
+    $('generatedVideo').load();
+    $('insertGeneratedBtn').disabled = false;
+    $('replaceGeneratedBtn').disabled = false;
+    $('openMediaBtn').classList.add('hidden');
+    $('copyMediaPathBtn').classList.add('hidden');
+    $('genResultTitle').textContent = 'Código generado';
+  }
+
+  function showMediaResult(kind, url, meta, filePath) {
+    lastMedia = { kind, url, filePath: filePath || '' };
+    $('generatedCodeBox').classList.add('hidden');
+    $('mediaResult').classList.remove('hidden');
+    $('insertGeneratedBtn').disabled = true;
+    $('replaceGeneratedBtn').disabled = true;
+    $('openMediaBtn').classList.remove('hidden');
+    $('copyMediaPathBtn').classList.toggle('hidden', !filePath);
+    $('mediaMeta').textContent = meta || '';
+    if (kind === 'image') {
+      $('generatedVideo').classList.add('hidden');
+      $('generatedVideo').pause();
+      $('generatedImage').src = url;
+      $('generatedImage').classList.remove('hidden');
+      $('genResultTitle').textContent = 'Imagen generada';
+    } else {
+      $('generatedImage').classList.add('hidden');
+      $('generatedVideo').src = url;
+      $('generatedVideo').classList.remove('hidden');
+      $('generatedVideo').load();
+      $('genResultTitle').textContent = 'Video generado';
+    }
+  }
+
   function generateFromPrompt() {
     const raw = $('promptToCodeInput').value.trim();
     if (!raw) { toast('Escribe primero qué quieres generar.'); $('promptToCodeInput').focus(); return; }
@@ -1761,12 +1810,45 @@ print("Promedio:", promedio(numeros))
     const lang = file ? file.language : 'javascript';
     const spec = detectIntent(normalizeText(raw));
     const code = emitCode(lang, spec, raw);
-    lastGeneratedCode = code;
-    $('generatedCode').textContent = code;
-    $('insertGeneratedBtn').disabled = false;
-    $('replaceGeneratedBtn').disabled = false;
+    showCodeResult(code);
+    setGenStatus('Listo', 'ok');
     log(`Código generado para ${labelForLang(lang)} a partir de: "${raw.slice(0, 60)}"`, 'ok');
     toast('Código generado. Insértalo o reemplaza el editor.');
+  }
+
+  async function generateMedia(kind) {
+    const raw = $('promptToCodeInput').value.trim();
+    if (!raw) { toast('Escribe primero qué quieres generar.'); $('promptToCodeInput').focus(); return; }
+    const endpoint = kind === 'image' ? '/api/generate-image' : '/api/generate-video';
+    const label = kind === 'image' ? 'imagen' : 'video';
+    setGenStatus(`Generando ${label}...`, 'busy');
+    $('generateImageBtn').disabled = true;
+    $('generateVideoBtn').disabled = true;
+    $('generateCodeBtn').disabled = true;
+    log(`Generando ${label}: "${raw.slice(0, 80)}"`);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: raw })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || ('Error HTTP ' + res.status));
+      const src = data.url + '?t=' + Date.now();
+      showMediaResult(kind, src, `Archivo: ${data.file || ''}${data.source ? ' · origen: ' + data.source : ''}`, data.file || '');
+      setGenStatus(kind === 'image' ? 'Imagen lista' : 'Video listo', 'ok');
+      log(`${label.charAt(0).toUpperCase() + label.slice(1)} generada: ${data.file || data.url}`, 'ok');
+      toast(`${label.charAt(0).toUpperCase() + label.slice(1)} generada correctamente.`);
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      setGenStatus('Error al generar', 'error');
+      log(`Error generando ${label}: ${msg}`, 'error');
+      toast(`No se pudo generar la ${label}. ${msg.includes('Failed to fetch') ? 'Abre la app desde el acceso directo del Escritorio.' : ''}`);
+    } finally {
+      $('generateImageBtn').disabled = false;
+      $('generateVideoBtn').disabled = false;
+      $('generateCodeBtn').disabled = false;
+    }
   }
 
   // ---------- Event wiring ----------
@@ -1867,15 +1949,28 @@ print("Promedio:", promedio(numeros))
       appendOutput('Salida limpiada.', 'ok');
     });
 
-    // Texto -> Código
+    // Texto -> Código / Imagen / Video
     $('generateCodeBtn').addEventListener('click', generateFromPrompt);
+    $('generateImageBtn').addEventListener('click', () => generateMedia('image'));
+    $('generateVideoBtn').addEventListener('click', () => generateMedia('video'));
     $('promptToCodeInput').addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generateFromPrompt();
     });
     $('clearPromptBtn').addEventListener('click', () => {
       $('promptToCodeInput').value = '';
-      $('generatedCode').textContent = 'Aquí aparecerá el código generado a partir de tu descripción.';
+      $('generatedCode').textContent = 'Aquí aparecerá el código, la imagen o el video generado a partir de tu descripción.';
+      $('generatedCodeBox').classList.remove('hidden');
+      $('mediaResult').classList.add('hidden');
+      $('generatedImage').classList.add('hidden');
+      $('generatedVideo').classList.add('hidden');
+      $('generatedVideo').pause();
+      $('generatedVideo').removeAttribute('src');
+      $('openMediaBtn').classList.add('hidden');
+      $('copyMediaPathBtn').classList.add('hidden');
+      $('genResultTitle').textContent = 'Resultado';
+      setGenStatus('', '');
       lastGeneratedCode = '';
+      lastMedia = null;
       $('insertGeneratedBtn').disabled = true;
       $('replaceGeneratedBtn').disabled = true;
       $('promptToCodeInput').focus();
@@ -1883,7 +1978,10 @@ print("Promedio:", promedio(numeros))
     $$('.example-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         $('promptToCodeInput').value = chip.textContent.trim();
-        generateFromPrompt();
+        const kind = chip.dataset.kind || 'code';
+        if (kind === 'image') generateMedia('image');
+        else if (kind === 'video') generateMedia('video');
+        else generateFromPrompt();
       });
     });
     $('insertGeneratedBtn').addEventListener('click', () => {
@@ -1904,6 +2002,14 @@ print("Promedio:", promedio(numeros))
       renderWritingSuggestions();
       log('Editor reemplazado con código generado.', 'ok');
       toast('Editor reemplazado con el código generado.');
+    });
+    $('openMediaBtn').addEventListener('click', () => {
+      if (lastMedia && lastMedia.url) window.open(lastMedia.url, '_blank');
+    });
+    $('copyMediaPathBtn').addEventListener('click', async () => {
+      if (!lastMedia || !lastMedia.filePath) return;
+      const ok = await copyText(lastMedia.filePath);
+      toast(ok ? 'Ruta del archivo copiada.' : 'No se pudo copiar la ruta.');
     });
     $('askAiFromPromptBtn').addEventListener('click', () => {
       const raw = $('promptToCodeInput').value.trim();
@@ -2021,6 +2127,9 @@ print("Promedio:", promedio(numeros))
     runAnalysis(false);
     renderWritingSuggestions();
     bindEvents();
+    // Latido para que el servidor local siga vivo mientras la ventana esté abierta
+    setInterval(() => { fetch('/api/ping').catch(() => {}); }, 5000);
+    fetch('/api/ping').catch(() => {});
     log('CodeFix Studio listo. Selecciona un archivo y pulsa Analizar.');
   }
 

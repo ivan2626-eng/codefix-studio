@@ -232,31 +232,45 @@
               <div class="prompt-to-code">
                 <div class="prompt-left">
                   <div class="pane-toolbar">
-                    <span class="pane-toolbar-title">Describe lo que quieres en palabras</span>
+                    <span class="pane-toolbar-title">Describe lo que quieres crear</span>
                     <span class="lang-badge" id="promptLangBadge">JavaScript</span>
                   </div>
-                  <textarea id="promptToCodeInput" class="prompt-input" rows="3" placeholder="Ej: crear una función que sume dos números y mostrar el resultado&#10;Ej: hacer un bucle que imprima los números pares del 1 al 10"></textarea>
+                  <textarea id="promptToCodeInput" class="prompt-input" rows="3" placeholder="Escribe qué quieres... Ej: 'una función que sume dos números', 'una imagen de un gato astronauta', 'un video de una ciudad futurista de noche'"></textarea>
                   <div class="prompt-actions">
                     <button class="primary-btn" id="generateCodeBtn">Convertir a código</button>
+                    <button class="secondary-btn" id="generateImageBtn">Generar imagen</button>
+                    <button class="secondary-btn" id="generateVideoBtn">Generar video</button>
                     <button class="secondary-btn" id="askAiFromPromptBtn">Pedir a mi IA</button>
                     <button class="mini-text-btn" id="clearPromptBtn">Borrar</button>
                   </div>
                   <div class="prompt-examples" id="promptExamples">
-                    <span class="example-label">Ejemplos:</span>
-                    <button class="example-chip">función que sume dos números</button>
-                    <button class="example-chip">imprimir los pares del 1 al 10</button>
-                    <button class="example-chip">filtrar una lista de números pares</button>
-                    <button class="example-chip">pedir nombre y saludar</button>
+                    <span class="example-label">Código:</span>
+                    <button class="example-chip" data-kind="code">función que sume dos números</button>
+                    <button class="example-chip" data-kind="code">imprimir los pares del 1 al 10</button>
+                    <span class="example-label" style="margin-left:6px;">Imagen:</span>
+                    <button class="example-chip" data-kind="image">un gato astronauta en el espacio</button>
+                    <span class="example-label" style="margin-left:6px;">Video:</span>
+                    <button class="example-chip" data-kind="video">una ciudad futurista de noche con luces neón</button>
                   </div>
                 </div>
                 <div class="prompt-right">
                   <div class="pane-toolbar">
-                    <span class="pane-toolbar-title">Código generado</span>
+                    <span class="pane-toolbar-title" id="genResultTitle">Resultado</span>
+                    <span class="gen-status" id="genStatus"></span>
                   </div>
-                  <pre class="generated-code" id="generatedCodeBox"><code id="generatedCode">Aquí aparecerá el código generado a partir de tu descripción.</code></pre>
+                  <div class="gen-result" id="genResult">
+                    <pre class="generated-code" id="generatedCodeBox"><code id="generatedCode">Aquí aparecerá el código, la imagen o el video generado a partir de tu descripción.</code></pre>
+                    <div class="media-result hidden" id="mediaResult">
+                      <img id="generatedImage" class="generated-media hidden" alt="Imagen generada" />
+                      <video id="generatedVideo" class="generated-media hidden" controls></video>
+                      <div class="media-meta" id="mediaMeta"></div>
+                    </div>
+                  </div>
                   <div class="prompt-actions">
                     <button class="primary-btn" id="insertGeneratedBtn" disabled>Insertar en el editor</button>
                     <button class="secondary-btn" id="replaceGeneratedBtn" disabled>Reemplazar editor</button>
+                    <button class="secondary-btn hidden" id="openMediaBtn">Abrir archivo</button>
+                    <button class="mini-text-btn hidden" id="copyMediaPathBtn">Copiar ruta</button>
                   </div>
                 </div>
               </div>

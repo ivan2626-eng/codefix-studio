@@ -1,6 +1,6 @@
 # CodeFix Studio
 
-Editor de código estilo Visual Studio Code que **detecta fallos y te ofrece opciones para arreglarlos**, ejecuta tu código, convierte descripciones en español a código y exporta tu trabajo a tu IA favorita. Funciona dentro de una ventana de aplicación de escritorio en Windows, sin instalaciones complejas.
+Editor de código estilo Visual Studio Code que **detecta fallos y te ofrece opciones para arreglarlos**, ejecuta tu código, convierte descripciones en español a código, **genera imágenes y videos desde el mismo cuadro de texto** y exporta tu trabajo a tu IA favorita. Funciona dentro de una ventana de aplicación de escritorio en Windows, sin instalaciones complejas.
 
 > **Descarga pública y gratuita:** cualquier persona puede descargarlo desde este repositorio, sin cuenta de GitHub ni conocimientos de programación.
 
@@ -16,7 +16,9 @@ Editor de código estilo Visual Studio Code que **detecta fallos y te ofrece opc
 > En Windows, si prefieres acceso directo con icono propio: crea un acceso directo a `Abrir CodeFix Studio.bat` y asígnale `icon.ico`.
 
 ### Requisitos
-- Windows 10/11 con **Microsoft Edge** (incluido en Windows) y **Python 3** (solo necesario para ejecutar código Python desde la app; el resto funciona sin Python).
+- Windows 10/11 con **Microsoft Edge** (incluido en Windows).
+- **Python 3** con Pillow (`pip install pillow`) para ejecutar Python, generar imágenes y videos.
+- **ffmpeg** (opcional): si está instalado, crea videos animados en local cuando el servicio en línea no esté disponible; si no, la app intentará generar el video con el servicio en línea.
 
 ## ✨ Funciones
 
@@ -24,7 +26,11 @@ Editor de código estilo Visual Studio Code que **detecta fallos y te ofrece opc
 - **Correcciones rápidas**: cada fallo con solución automática aparece en el panel derecho con el botón **Arreglar** o **Ir a la línea**.
 - **Sugerencias de escritura** (panel derecho): fragmentos de código contextuales que se insertan con un clic en el cursor.
 - **Ejecutar** (`Ctrl+Enter`): corre el código y muestra la salida en el panel inferior. JavaScript/TypeScript se ejecutan aislados en el navegador; Python se ejecuta en tu equipo; HTML y CSS muestran vista previa en vivo; JSON se valida y formatea.
-- **Escribe y convierte a código** (pestaña inferior): describe en español lo que quieres (*«imprimir los pares del 1 al 10»*, *«crear una función que sume dos números»*...) y obtén código en el lenguaje activo, listo para insertar o reemplazar.
+- **Escribe y convierte a código** (pestaña inferior): escribe en español lo que quieres en un único cuadro y elige qué hacer:
+  - **Convertir a código** (`Ctrl+Enter`): genera código en el lenguaje activo (*«imprimir los pares del 1 al 10»*, *«crear una función que sume dos números»*...), listo para insertar o reemplazar.
+  - **Generar imagen**: crea una imagen a partir de tu descripción (*«un gato astronauta en el espacio»*), la muestra en la app y permite abrir el archivo o copiar su ruta.
+  - **Generar video**: crea un video animado a partir de tu descripción (*«una ciudad futurista de noche con luces neón»*) con reproductor integrado.
+  - Si el servicio en línea no está disponible, la app genera arte y videos animados localmente sin conexión. Los archivos se guardan en `%LOCALAPPDATA%\CodeFixStudio\generated`.
 - **Exportar a tu IA favorita**: ChatGPT, Claude, Gemini o GitHub Copilot, con prompt, nombre de archivo, lista de fallos y código incluidos.
 - **Varios lenguajes**: JavaScript, TypeScript, Python, HTML, CSS y JSON, con resaltado de sintaxis y pestañas de archivos.
 - **Tema oscuro / claro**, búsqueda en el código y en el navegador, guardado automático en el navegador y configuración rápida.
