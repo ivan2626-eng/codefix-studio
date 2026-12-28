@@ -2088,6 +2088,7 @@ print("Promedio:", promedio(numeros))
     $('generateImageBtn').disabled = true;
     $('generate3dBtn').disabled = true;
     $('generateVideoBtn').disabled = true;
+    $('generateGameBtn').disabled = true;
     $('generateCodeBtn').disabled = true;
     log(`Generando ${label}: "${raw.slice(0, 80)}"`);
     try {
@@ -2114,6 +2115,7 @@ print("Promedio:", promedio(numeros))
       $('generateImageBtn').disabled = false;
       $('generate3dBtn').disabled = false;
       $('generateVideoBtn').disabled = false;
+      $('generateGameBtn').disabled = false;
       $('generateCodeBtn').disabled = false;
     }
   }
@@ -2274,6 +2276,7 @@ print("Promedio:", promedio(numeros))
     $('generateImageBtn').disabled = true;
     $('generate3dBtn').disabled = true;
     $('generateVideoBtn').disabled = true;
+    $('generateGameBtn').disabled = true;
     $('generateCodeBtn').disabled = true;
     log(`Generando imagen 3D: "${raw.slice(0, 80)}"`);
 
@@ -2371,6 +2374,250 @@ print("Promedio:", promedio(numeros))
       $('generateImageBtn').disabled = false;
       $('generate3dBtn').disabled = false;
       $('generateVideoBtn').disabled = false;
+      $('generateGameBtn').disabled = false;
+      $('generateCodeBtn').disabled = false;
+    }
+  }
+
+  function buildGameCode(prompt) {
+    const safe = String(prompt || 'Videojuego arcade').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const p = normalizeText(prompt);
+    const isPlatform = /plataforma|saltar|mario|salto|platform/.test(p);
+    const isSnake = /serpiente|snake/.test(p);
+
+    if (isSnake) {
+      return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake - ${safe}</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#111827;color:#e5e7eb;font-family:Segoe UI,Arial,sans-serif}
+  h1{margin:0 0 8px;font-size:22px} .hud{margin-bottom:10px;font-size:14px;color:#9ca3af}
+  canvas{background:#0b1220;border:2px solid #334155;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .hint{margin-top:10px;font-size:12px;color:#9ca3af} button{margin-top:10px;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+  <h1>🐍 Snake</h1>
+  <div class="hud">Puntos: <span id="score">0</span> · Récord: <span id="best">0</span></div>
+  <canvas id="c" width="480" height="480"></canvas>
+  <div class="hint">Flechas o WASD para moverte · R para reiniciar</div>
+  <button id="restart">Reiniciar</button>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+const N=24,S=c.width/N; let snake,dir,next,food,score,best=0,loop,dead;
+function placeFood(){ do{ food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}; } while(snake.some(s=>s.x===food.x&&s.y===food.y)); }
+function reset(){ snake=[{x:12,y:12},{x:11,y:12},{x:10,y:12}]; dir={x:1,y:0}; next={x:1,y:0}; score=0; dead=false; document.getElementById('score').textContent=score; placeFood(); clearInterval(loop); loop=setInterval(tick,110); draw(); }
+function tick(){ if(dead) return; dir=next; const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(head.x<0||head.y<0||head.x>=N||head.y>=N||snake.some(s=>s.x===head.x&&s.y===head.y)){ dead=true; clearInterval(loop); draw(); return; }
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){ score+=10; document.getElementById('score').textContent=score; if(score>best){best=score; document.getElementById('best').textContent=best;} placeFood(); }
+  else snake.pop();
+  draw();
+}
+function draw(){ ctx.fillStyle='#0b1220'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.strokeStyle='#162033'; for(let i=0;i<=N;i++){ ctx.beginPath(); ctx.moveTo(i*S,0); ctx.lineTo(i*S,c.height); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0,i*S); ctx.lineTo(c.width,i*S); ctx.stroke(); }
+  ctx.fillStyle='#f97316'; ctx.beginPath(); ctx.arc(food.x*S+S/2,food.y*S+S/2,S*0.38,0,Math.PI*2); ctx.fill();
+  snake.forEach((s,i)=>{ ctx.fillStyle=i===0?'#4ade80':'#22c55e'; ctx.fillRect(s.x*S+2,s.y*S+2,S-4,S-4); });
+  if(dead){ ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(0,0,c.width,c.height); ctx.fillStyle='#fff'; ctx.font='bold 34px Segoe UI'; ctx.textAlign='center'; ctx.fillText('Game Over',c.width/2,c.height/2-10); ctx.font='18px Segoe UI'; ctx.fillText('Pulsa R o Reiniciar',c.width/2,c.height/2+24); }
+}
+addEventListener('keydown',e=>{ const k=e.key.toLowerCase();
+  if(k==='arrowup'||k==='w'){ if(dir.y!==1) next={x:0,y:-1}; }
+  if(k==='arrowdown'||k==='s'){ if(dir.y!==-1) next={x:0,y:1}; }
+  if(k==='arrowleft'||k==='a'){ if(dir.x!==1) next={x:-1,y:0}; }
+  if(k==='arrowright'||k==='d'){ if(dir.x!==-1) next={x:1,y:0}; }
+  if(k==='r') reset();
+});
+document.getElementById('restart').onclick=reset; reset();
+</script>
+</body>
+</html>`;
+    }
+
+    if (isPlatform) {
+      return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plataformas - ${safe}</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#7ec8ff,#dff3ff);font-family:Segoe UI,Arial,sans-serif;color:#1f2937}
+  h1{margin:0 0 8px;font-size:22px}.hud{margin-bottom:10px;font-size:14px}
+  canvas{background:linear-gradient(#9ed8ff 0%,#cfefff 60%,#9ad06b 60%,#7dbb52 100%);border:2px solid #5b7c5b;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+  .hint{margin-top:10px;font-size:12px;color:#374151} button{margin-top:10px;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+  <h1>🎮 Juego de Plataformas</h1>
+  <div class="hud">Monedas: <span id="score">0</span> · Vidas: <span id="lives">3</span></div>
+  <canvas id="c" width="800" height="420"></canvas>
+  <div class="hint">← → o A D mover · Espacio / W / ↑ saltar · R reiniciar</div>
+  <button id="restart">Reiniciar</button>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+const W=c.width,H=c.height,ground=H-60;
+let player,keys,coins,enemies,score,lives,cam,won,over;
+function reset(){ player={x:60,y:ground-40,w:30,h:40,vx:0,vy:0,onGround:false}; keys={}; score=0;lives=3;won=false;over=false;cam=0;
+  coins=[{x:260,y:ground-90,t:0},{x:430,y:ground-170,t:0},{x:620,y:ground-90,t:0},{x:860,y:ground-170,t:0},{x:1050,y:ground-100,t:0},{x:1260,y:ground-180,t:0}];
+  enemies=[{x:500,y:ground-30,w:34,h:30,dir:1,min:430,max:620},{x:980,y:ground-30,w:34,h:30,dir:-1,min:900,max:1120}];
+  updateHud(); }
+function updateHud(){ document.getElementById('score').textContent=score; document.getElementById('lives').textContent=lives; }
+const plats=[{x:0,y:ground,w:1600,h:60},{x:220,y:ground-70,w:120,h:16},{x:390,y:ground-140,w:120,h:16},{x:580,y:ground-70,w:120,h:16},{x:820,y:ground-140,w:140,h:16},{x:1020,y:ground-80,w:120,h:16},{x:1210,y:ground-150,w:140,h:16}];
+function rect(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+function loop(){
+  const left=keys['arrowleft']||keys['a'], right=keys['arrowright']||keys['d'], jump=keys['arrowup']||keys['w']||keys[' '];
+  if(!won&&!over){ player.vx = left?-4: right?4:0; if(jump && player.onGround){ player.vy=-11.5; player.onGround=false; } }
+  player.vy += 0.6; player.x += player.vx; player.y += player.vy; player.onGround=false;
+  for(const p of plats){ if(rect(player,p)){ const prevY=player.y-player.vy; if(prevY+player.h <= p.y+8){ player.y=p.y-player.h; player.vy=0; player.onGround=true; } else if(prevY>=p.y+p.h-8){ player.y=p.y+p.h; player.vy=0; } } }
+  if(player.y>H+100){ lives--; updateHud(); if(lives<=0) over=true; else { player.x=60; player.y=ground-40; player.vx=0; player.vy=0; } }
+  for(const e of enemies){ e.x += e.dir*1.6; if(e.x<e.min||e.x+e.w>e.max) e.dir*=-1; if(!won&&!over && rect(player,e)){ lives--; updateHud(); player.x=60; player.y=ground-40; player.vy=0; if(lives<=0) over=true; } }
+  for(const coin of coins){ coin.t+=0.05; if(!coin.got && rect(player,{x:coin.x-12,y:coin.y-12,w:24,h:24})){ coin.got=true; score+=1; updateHud(); if(score===coins.length) won=true; } }
+  cam = Math.max(0, Math.min(player.x - W*0.35, 1600-W));
+  // draw
+  ctx.clearRect(0,0,W,H);
+  // clouds
+  ctx.fillStyle='rgba(255,255,255,0.8)'; [120,420,760,1100].forEach((x,i)=>{ const cx=x-cam*0.5; ctx.beginPath(); ctx.ellipse(cx,70+i*15,50,20,0,0,Math.PI*2); ctx.ellipse(cx+35,75+i*15,35,16,0,0,Math.PI*2); ctx.fill(); });
+  // platforms
+  for(const p of plats){ const x=p.x-cam; ctx.fillStyle = p.h>30 ? '#6b8e4e' : '#8b5a2b'; ctx.fillRect(x,p.y,p.w,p.h); ctx.fillStyle='#7ec850'; if(p.h>30) ctx.fillRect(x,p.y,p.w,10); else ctx.fillRect(x,p.y,p.w,4); }
+  // goal
+  ctx.fillStyle='#d97706'; ctx.fillRect(1500-cam,ground-120,10,120); ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.moveTo(1510-cam,ground-120); ctx.lineTo(1560-cam,ground-100); ctx.lineTo(1510-cam,ground-80); ctx.fill();
+  // coins
+  for(const coin of coins){ if(coin.got) continue; const x=coin.x-cam, y=coin.y+Math.sin(coin.t)*4; ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.arc(x,y,10,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#b45309'; ctx.stroke(); }
+  // enemies
+  for(const e of enemies){ const x=e.x-cam; ctx.fillStyle='#dc2626'; ctx.fillRect(x,e.y,e.w,e.h); ctx.fillStyle='#fff'; ctx.fillRect(x+7,e.y+8,6,6); ctx.fillRect(x+21,e.y+8,6,6); }
+  // player
+  const px=player.x-cam; ctx.fillStyle='#2563eb'; ctx.fillRect(px,player.y,player.w,player.h); ctx.fillStyle='#fde68a'; ctx.fillRect(px+5,player.y-10,20,14); ctx.fillStyle='#111'; ctx.fillRect(px+10,player.y-5,3,3); ctx.fillRect(px+18,player.y-5,3,3);
+  if(won||over){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='bold 40px Segoe UI'; ctx.fillText(won?'¡Has ganado!':'Game Over',W/2,H/2-10); ctx.font='20px Segoe UI'; ctx.fillText('Pulsa R para reiniciar',W/2,H/2+28); }
+  requestAnimationFrame(loop);
+}
+addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true; if(e.key.toLowerCase()==='r') reset(); if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())) e.preventDefault(); });
+addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+document.getElementById('restart').onclick=reset; reset(); loop();
+</script>
+</body>
+</html>`;
+    }
+
+    // Default: space shooter
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Videojuego - ${safe}</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at top,#1e293b,#020617);color:#e5e7eb;font-family:Segoe UI,Arial,sans-serif}
+  h1{margin:0 0 6px;font-size:22px} .sub{font-size:12px;color:#94a3b8;margin-bottom:8px;max-width:720px;text-align:center}
+  .hud{margin-bottom:10px;font-size:14px;color:#cbd5e1}
+  canvas{background:linear-gradient(#020617,#0f172a);border:2px solid #334155;border-radius:10px;box-shadow:0 12px 35px rgba(0,0,0,.5)}
+  .hint{margin-top:10px;font-size:12px;color:#94a3b8} button{margin-top:10px;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+  <h1>🚀 Astro Defender</h1>
+  <div class="sub">${safe}</div>
+  <div class="hud">Puntos: <span id="score">0</span> · Vidas: <span id="lives">3</span> · Nivel: <span id="level">1</span></div>
+  <canvas id="c" width="800" height="480"></canvas>
+  <div class="hint">← → o A D mover · Espacio disparar · R reiniciar</div>
+  <button id="restart">Reiniciar</button>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+const W=c.width,H=c.height; let player,keys,bullets,enemies,stars,score,lives,level,over,tick,lastShot;
+function reset(){ player={x:W/2-20,y:H-60,w:40,h:28,speed:6}; keys={}; bullets=[]; enemies=[]; stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+0.5,s:Math.random()*1.5+0.4}));
+  score=0;lives=3;level=1;over=false;tick=0;lastShot=0; hud(); }
+function hud(){ document.getElementById('score').textContent=score; document.getElementById('lives').textContent=lives; document.getElementById('level').textContent=level; }
+function spawnEnemy(){ const size=26+Math.random()*22; enemies.push({x:Math.random()*(W-size),y:-size,w:size,h:size,vy:1.2+Math.random()*1.4+level*0.25,hp:1+(Math.random()<Math.min(0.25,level*0.03)?1:0)}); }
+function rect(a,b){ return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y; }
+function shoot(now){ if(now-lastShot<220) return; lastShot=now; bullets.push({x:player.x+player.w/2-3,y:player.y-8,w:6,h:14,vy:-9}); }
+function loop(now){
+  tick++;
+  // stars
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#fff'; for(const s of stars){ s.y+=s.s; if(s.y>H){s.y=0;s.x=Math.random()*W;} ctx.globalAlpha=0.4+ s.r/3; ctx.fillRect(s.x,s.y,s.r,s.r);} ctx.globalAlpha=1;
+  if(!over){
+    const left=keys['arrowleft']||keys['a'], right=keys['arrowright']||keys['d'];
+    if(left) player.x-=player.speed; if(right) player.x+=player.speed;
+    player.x=Math.max(0,Math.min(W-player.w,player.x));
+    if(keys[' ']) shoot(now||0);
+    if(tick%Math.max(18,48-level*3)===0) spawnEnemy();
+  }
+  // bullets
+  for(const b of bullets){ b.y+=b.vy; }
+  for(let i=bullets.length-1;i>=0;i--) if(bullets[i].y < -20) bullets.splice(i,1);
+  // enemies
+  for(const e of enemies){ e.y+=e.vy; }
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    if(e.y>H+40){ enemies.splice(i,1); if(!over){ lives--; hud(); if(lives<=0) over=true; } continue; }
+    if(!over && rect(e,player)){ enemies.splice(i,1); lives--; hud(); if(lives<=0) over=true; continue; }
+    for(let j=bullets.length-1;j>=0;j--){ if(rect(e,bullets[j])){ bullets.splice(j,1); e.hp--; if(e.hp<=0){ enemies.splice(i,1); score+=10; if(score%100===0){ level++; } hud(); } break; } }
+  }
+  // draw player
+  ctx.save(); ctx.translate(player.x+player.w/2,player.y+player.h/2);
+  ctx.fillStyle='#60a5fa'; ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(20,16); ctx.lineTo(0,8); ctx.lineTo(-20,16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#93c5fd'; ctx.fillRect(-4,-2,8,14);
+  ctx.restore();
+  // bullets
+  ctx.fillStyle='#fde047'; for(const b of bullets){ ctx.fillRect(b.x,b.y,b.w,b.h); }
+  // enemies
+  for(const e of enemies){ ctx.fillStyle=e.hp>1?'#f97316':'#ef4444'; ctx.beginPath(); ctx.arc(e.x+e.w/2,e.y+e.h/2,e.w/2,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1f2937'; ctx.beginPath(); ctx.arc(e.x+e.w/2,e.y+e.h/2,e.w/4,0,Math.PI*2); ctx.fill(); }
+  if(over){ ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='bold 42px Segoe UI'; ctx.fillText('Game Over',W/2,H/2-10); ctx.font='20px Segoe UI'; ctx.fillText('Puntuación: '+score+' · Pulsa R para reiniciar',W/2,H/2+28); }
+  requestAnimationFrame(loop);
+}
+addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); keys[k]=true; if(k==='r') reset(); if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) e.preventDefault(); });
+addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+document.getElementById('restart').onclick=reset; reset(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>`;
+  }
+
+  function generateGame() {
+    const raw = $('promptToCodeInput').value.trim() || 'un videojuego arcade de naves espaciales';
+    setGenStatus('Creando videojuego...', 'busy');
+    $('generateImageBtn').disabled = true;
+    $('generate3dBtn').disabled = true;
+    $('generateVideoBtn').disabled = true;
+    $('generateGameBtn').disabled = true;
+    $('generateCodeBtn').disabled = true;
+    try {
+      const code = buildGameCode(raw);
+      lastGeneratedCode = code;
+      lastMedia = { kind: 'game' };
+      $('generatedCode').textContent = code;
+      $('generatedCodeBox').classList.remove('hidden');
+      $('mediaResult').classList.add('hidden');
+      $('insertGeneratedBtn').disabled = false;
+      $('replaceGeneratedBtn').disabled = false;
+      $('openMediaBtn').classList.add('hidden');
+      $('copyMediaPathBtn').classList.add('hidden');
+      $('genResultTitle').textContent = 'Videojuego generado (código)';
+      previewMode = 'code';
+      previewPinnedMedia = true;
+      lastPreviewMediaUrl = '';
+      switchRight('preview');
+      $('previewTitle').textContent = 'Videojuego jugable · vista previa';
+      $('previewFooter').innerHTML = '';
+      $('previewMedia').classList.add('hidden');
+      $('previewOpenFileBtn').classList.add('hidden');
+      $('previewImage').classList.add('hidden');
+      $('previewVideo').classList.add('hidden');
+      $('previewVideo').pause();
+      $('previewEmpty').classList.add('hidden');
+      $('livePreviewFrame').classList.remove('hidden');
+      $('livePreviewFrame').srcdoc = code;
+      setGenStatus('Videojuego listo', 'ok');
+      log(`Videojuego generado: "${raw.slice(0, 80)}"`, 'ok');
+      toast('Videojuego creado. Juega en la vista previa o inserta el código en el editor.');
+    } catch (err) {
+      setGenStatus('Error al crear videojuego', 'error');
+      log('Error creando videojuego: ' + (err && err.message ? err.message : err), 'error');
+      toast('No se pudo crear el videojuego.');
+    } finally {
+      $('generateImageBtn').disabled = false;
+      $('generate3dBtn').disabled = false;
+      $('generateVideoBtn').disabled = false;
+      $('generateGameBtn').disabled = false;
       $('generateCodeBtn').disabled = false;
     }
   }
@@ -2479,6 +2726,7 @@ print("Promedio:", promedio(numeros))
     $('generateImageBtn').addEventListener('click', () => generateMedia('image'));
     $('generate3dBtn').addEventListener('click', generate3DImage);
     $('generateVideoBtn').addEventListener('click', () => generateMedia('video'));
+    $('generateGameBtn').addEventListener('click', generateGame);
     $('promptToCodeInput').addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generateFromPrompt();
     });
@@ -2521,9 +2769,9 @@ print("Promedio:", promedio(numeros))
       const file = getActiveFile();
       if (file) {
         file.content = lastGeneratedCode;
-        // El código que acompaña a lo generado: Python (imagen/video) o HTML (Three.js 3D)
+        // El código que acompaña a lo generado: Python (imagen/video) o HTML (Three.js 3D / videojuego)
         if (lastMedia && lastMedia.kind) {
-          const lang = lastMedia.is3d ? 'html' : 'python';
+          const lang = (lastMedia.is3d || lastMedia.kind === 'game') ? 'html' : 'python';
           file.language = lang;
           $('languageSelect').value = lang;
           $('statusLang').textContent = labelForLang(lang);
