@@ -2029,12 +2029,25 @@ print("Promedio:", promedio(numeros))
     $('genResultTitle').textContent = 'Código generado';
   }
 
+  function buildMediaCode(kind, prompt, filePath) {
+    const safe = String(prompt || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ').trim();
+    const p = String(filePath || '').replace(/\\/g, '\\\\');
+    if (kind === 'image') {
+      return `from PIL import Image, ImageDraw, ImageFont\nimport textwrap, os\n\ndescripcion = \"${safe}\"\nsalida = r\"${p}\" if r\"${p}\" else \"imagen_generada.png\"\n\nw, h = 960, 720\nimg = Image.new(\"RGB\", (w, h), (30, 31, 36))\ndraw = ImageDraw.Draw(img)\nfor y in range(h):\n    t = y / max(1, h - 1)\n    r = int(30 + (79 - 30) * (1 - t))\n    g = int(31 + (139 - 31) * (1 - t))\n    b = int(36 + (255 - 36) * (1 - t) * 0.6)\n    draw.line([(0, y), (w, y)], fill=(r, g, b))\n\ndraw.rounded_rectangle((60, 70, w - 60, h - 90), radius=24, fill=(43, 45, 54))\ndraw.text((100, 120), \"CodeFix Studio - Imagen generada\", fill=(160, 190, 255))\ny = 220\nfor linea in textwrap.wrap(descripcion, width=42)[:8]:\n    draw.text((100, y), linea, fill=(235, 238, 245))\n    y += 46\n\nos.makedirs(os.path.dirname(salida) or \".\", exist_ok=True)\nimg.save(salida)\nprint(\"Imagen guardada en:\", salida)\n`;
+    }
+    return `from PIL import Image, ImageDraw\nimport os, shutil, subprocess, textwrap\n\ndescripcion = \"${safe}\"\nsalida = r\"${p}\" if r\"${p}\" else \"video_generado.mp4\"\n\nimg_path = \"_poster_temp.png\"\nw, h = 1024, 576\nimg = Image.new(\"RGB\", (w, h), (30, 31, 36))\ndraw = ImageDraw.Draw(img)\nfor y in range(h):\n    t = y / max(1, h - 1)\n    r = int(40 + (124 - 40) * t)\n    g = int(45 + (92 - 45) * t)\n    b = int(70 + (255 - 70) * (1 - t) * 0.5)\n    draw.line([(0, y), (w, y)], fill=(r, g, b))\ndraw.rounded_rectangle((70, 60, w - 70, h - 80), radius=24, fill=(38, 40, 50))\ndraw.text((110, 110), \"CodeFix Studio - Video generado\", fill=(170, 200, 255))\ny = 200\nfor linea in textwrap.wrap(descripcion, width=44)[:6]:\n    draw.text((110, y), linea, fill=(240, 242, 248))\n    y += 44\n\nimg.save(img_path)\nffmpeg = shutil.which(\"ffmpeg\")\nif not ffmpeg:\n    raise SystemExit(\"ffmpeg no está disponible en PATH\")\ncmd = [ffmpeg, \"-y\", \"-loop\", \"1\", \"-i\", img_path,\n       \"-vf\", \"scale=1024:576,format=yuv420p\", \"-t\", \"4\",\n       \"-c:v\", \"libx264\", \"-pix_fmt\", \"yuv420p\", \"-movflags\", \"+faststart\", salida]\nsubprocess.run(cmd, check=True)\nos.remove(img_path)\nprint(\"Video guardado en:\", salida)\n`;
+  }
+
   function showMediaResult(kind, url, meta, filePath) {
+    const prompt = $('promptToCodeInput').value.trim();
+    const code = buildMediaCode(kind, prompt, filePath);
     lastMedia = { kind, url, filePath: filePath || '' };
-    $('generatedCodeBox').classList.add('hidden');
+    lastGeneratedCode = code;
+    $('generatedCode').textContent = code;
+    $('generatedCodeBox').classList.remove('hidden');
     $('mediaResult').classList.remove('hidden');
-    $('insertGeneratedBtn').disabled = true;
-    $('replaceGeneratedBtn').disabled = true;
+    $('insertGeneratedBtn').disabled = false;
+    $('replaceGeneratedBtn').disabled = false;
     $('openMediaBtn').classList.remove('hidden');
     $('copyMediaPathBtn').classList.toggle('hidden', !filePath);
     $('mediaMeta').textContent = meta || '';
@@ -2246,11 +2259,21 @@ print("Promedio:", promedio(numeros))
       const editor = $('codeEditor');
       editor.value = lastGeneratedCode;
       const file = getActiveFile();
-      if (file) file.content = lastGeneratedCode;
+      if (file) {
+        file.content = lastGeneratedCode;
+        // El código que acompaña a imágenes/videos generados es Python
+        if (lastMedia && lastMedia.kind) {
+          file.language = 'python';
+          $('languageSelect').value = 'python';
+          $('statusLang').textContent = labelForLang('python');
+          $('statusBarLang').textContent = labelForLang('python');
+        }
+      }
       persist();
       renderFileList();
       renderTabs();
       syncEditorUI();
+      markPreviewDirty();
       runAnalysis(false);
       renderWritingSuggestions();
       log('Editor reemplazado con código generado.', 'ok');
