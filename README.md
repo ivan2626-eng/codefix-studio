@@ -29,8 +29,8 @@ Editor de código estilo Visual Studio Code que **detecta fallos y te ofrece opc
 - **Ejecutar** (`Ctrl+Enter`): corre el código y muestra la salida en el panel inferior. JavaScript/TypeScript se ejecutan aislados en el navegador; Python se ejecuta en tu equipo; HTML y CSS muestran vista previa en vivo; JSON se valida y formatea.
 - **Escribe y convierte a código** (pestaña inferior): escribe en español lo que quieres en un único cuadro y elige qué hacer:
   - **Convertir a código** (`Ctrl+Enter`): genera código en el lenguaje activo (*«imprimir los pares del 1 al 10»*, *«crear una función que sume dos números»*...), listo para insertar o reemplazar.
-  - **Generar imagen**: crea una imagen a partir de tu descripción (*«un gato astronauta en el espacio»*), la muestra en la app y permite abrir el archivo o copiar su ruta.
-  - **Generar video**: crea un video animado a partir de tu descripción (*«una ciudad futurista de noche con luces neón»*) con reproductor integrado.
+  - **Generar imagen**: crea una imagen a partir de tu descripción (*«un gato astronauta en el espacio»*) y **abre automáticamente el archivo en un visor ampliado**, además de mostrarlo en la vista previa derecha. Puedes abrirlo con la aplicación predeterminada de Windows, en una pestaña, descargarlo o copiar su ruta.
+  - **Generar video**: crea un video animado a partir de tu descripción (*«una ciudad futurista de noche con luces neón»*) y lo abre en el mismo visor con reproductor, descarga y apertura en Windows.
   - Si el servicio en línea no está disponible, la app genera arte y videos animados localmente sin conexión. Los archivos se guardan en `%LOCALAPPDATA%\CodeFixStudio\generated`.
 - **Exportar a tu IA favorita**: ChatGPT, Claude, Gemini o GitHub Copilot, con prompt, nombre de archivo, lista de fallos y código incluidos.
 - **Varios lenguajes**: JavaScript, TypeScript, Python, HTML, CSS y JSON, con resaltado de sintaxis y pestañas de archivos.

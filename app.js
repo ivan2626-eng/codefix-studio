@@ -1586,6 +1586,7 @@ print("Promedio:", promedio(numeros))
   let previewDirty = false;
   let previewTimer = null;
   let lastPreviewMediaUrl = '';
+  let lastMediaInfo = null;
 
   function switchRight(tab) {
     $$('.right-tab').forEach(t => t.classList.toggle('active', t.dataset.right === tab));
@@ -1686,6 +1687,7 @@ print("Promedio:", promedio(numeros))
     $('previewTitle').textContent = 'Lo que crea tu código · ' + file.name;
     $('previewFooter').innerHTML = '';
     $('previewMedia').classList.add('hidden');
+    $('previewOpenFileBtn').classList.add('hidden');
     $('previewImage').classList.add('hidden');
     $('previewVideo').classList.add('hidden');
     $('previewVideo').pause();
@@ -1732,15 +1734,17 @@ print("Promedio:", promedio(numeros))
     showPreviewMessage(out.trim() ? out : '(Sin salida textual)');
   }
 
-  function showPreviewMedia(kind, url, title) {
+  function showPreviewMedia(kind, url, title, file) {
     previewMode = 'media';
     lastPreviewMediaUrl = url;
+    lastMediaInfo = { kind, url, file: file || '', title: title || (kind === 'image' ? 'Imagen creada' : 'Video creado') };
     switchRight('preview');
-    $('previewTitle').textContent = title || (kind === 'image' ? 'Imagen creada' : 'Video creado');
+    $('previewTitle').textContent = lastMediaInfo.title;
     $('previewFooter').innerHTML = '';
     $('previewEmpty').classList.add('hidden');
     $('livePreviewFrame').classList.add('hidden');
     $('previewMedia').classList.remove('hidden');
+    $('previewOpenFileBtn').classList.remove('hidden');
     if (kind === 'image') {
       $('previewVideo').classList.add('hidden');
       $('previewVideo').pause();
@@ -1753,6 +1757,45 @@ print("Promedio:", promedio(numeros))
       $('previewVideo').classList.remove('hidden');
       $('previewVideo').load();
     }
+  }
+
+  function openMediaViewer(info) {
+    const data = info || lastMediaInfo;
+    if (!data) { toast('Primero genera una imagen o un video.'); return; }
+    lastMediaInfo = data;
+    $('mediaViewerTitle').textContent = data.kind === 'image' ? 'Imagen generada · archivo' : 'Video generado · archivo';
+    $('mediaViewerPath').textContent = data.file ? data.file : data.url;
+    $('viewerImage').classList.toggle('hidden', data.kind !== 'image');
+    $('viewerVideo').classList.toggle('hidden', data.kind !== 'video');
+    $('viewerVideo').pause();
+    $('viewerVideo').removeAttribute('src');
+    if (data.kind === 'image') {
+      $('viewerImage').src = data.url;
+    } else {
+      $('viewerVideo').src = data.url;
+      $('viewerVideo').load();
+    }
+    $('mediaViewerModal').classList.remove('hidden');
+  }
+
+  async function openGeneratedFileOnSystem() {
+    const data = lastMediaInfo;
+    if (!data) { toast('No hay ningún archivo generado.'); return; }
+    if (data.file) {
+      try {
+        const res = await fetch('/api/open-generated', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file: data.file })
+        });
+        const out = await res.json();
+        if (res.ok && out.ok) {
+          toast('Archivo abierto con la aplicación predeterminada de Windows.');
+          return;
+        }
+      } catch (e) { /* sin servidor local: abrir en pestaña */ }
+    }
+    window.open(data.url, '_blank');
   }
 
   function markPreviewDirty() {
@@ -2031,7 +2074,8 @@ print("Promedio:", promedio(numeros))
       if (!res.ok || !data.ok) throw new Error(data.error || ('Error HTTP ' + res.status));
       const src = data.url + '?t=' + Date.now();
       showMediaResult(kind, src, `Archivo: ${data.file || ''}${data.source ? ' · origen: ' + data.source : ''}`, data.file || '');
-      showPreviewMedia(kind, src, kind === 'image' ? 'Imagen creada' : 'Video creado');
+      showPreviewMedia(kind, src, kind === 'image' ? 'Imagen creada' : 'Video creado', data.file || '');
+      openMediaViewer({ kind, url: src, file: data.file || '' });
       setGenStatus(kind === 'image' ? 'Imagen lista' : 'Video listo', 'ok');
       log(`${label.charAt(0).toUpperCase() + label.slice(1)} generada: ${data.file || data.url}`, 'ok');
       toast(`${label.charAt(0).toUpperCase() + label.slice(1)} generada correctamente.`);
@@ -2200,9 +2244,7 @@ print("Promedio:", promedio(numeros))
       log('Editor reemplazado con código generado.', 'ok');
       toast('Editor reemplazado con el código generado.');
     });
-    $('openMediaBtn').addEventListener('click', () => {
-      if (lastMedia && lastMedia.url) window.open(lastMedia.url, '_blank');
-    });
+    $('openMediaBtn').addEventListener('click', () => openMediaViewer());
     $('copyMediaPathBtn').addEventListener('click', async () => {
       if (!lastMedia || !lastMedia.filePath) return;
       const ok = await copyText(lastMedia.filePath);
@@ -2274,6 +2316,31 @@ print("Promedio:", promedio(numeros))
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     });
 
+    // Generated file viewer
+    $('previewOpenFileBtn').addEventListener('click', () => openMediaViewer());
+    $('previewImage').addEventListener('click', () => openMediaViewer());
+    $('previewVideo').addEventListener('click', () => openMediaViewer());
+    $('viewerOpenSystemBtn').addEventListener('click', openGeneratedFileOnSystem);
+    $('viewerOpenTabBtn').addEventListener('click', () => {
+      if (lastMediaInfo && lastMediaInfo.url) window.open(lastMediaInfo.url, '_blank');
+    });
+    $('viewerDownloadBtn').addEventListener('click', () => {
+      if (!lastMediaInfo || !lastMediaInfo.url) return;
+      const a = document.createElement('a');
+      a.href = lastMediaInfo.url;
+      const name = lastMediaInfo.file ? lastMediaInfo.file.split(/[\\/]/).pop() : (lastMediaInfo.kind === 'image' ? 'imagen.png' : 'video.mp4');
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    ['closeMediaViewerBtn', 'viewerCloseBtn'].forEach(id => {
+      $(id).addEventListener('click', () => $('mediaViewerModal').classList.add('hidden'));
+    });
+    $('mediaViewerModal').addEventListener('click', (e) => {
+      if (e.target === $('mediaViewerModal')) $('mediaViewerModal').classList.add('hidden');
+    });
+
     // Refresh suggestions
     $('refreshSuggestionsBtn').addEventListener('click', () => {
       renderWritingSuggestions();
@@ -2335,6 +2402,7 @@ print("Promedio:", promedio(numeros))
         $('exportModal').classList.add('hidden');
         $('settingsModal').classList.add('hidden');
         $('donateModal').classList.add('hidden');
+        $('mediaViewerModal').classList.add('hidden');
       }
     });
   }

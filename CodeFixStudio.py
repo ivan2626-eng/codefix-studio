@@ -448,6 +448,25 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self.send_json(result)
             return
 
+        if path == "/api/open-generated":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                raw = str(data.get("file", "") or data.get("url", ""))
+                name = os.path.basename(raw.replace("\\", "/").split("?")[0])
+                target = (GENERATED_DIR / name).resolve()
+                if not name or not str(target).startswith(str(GENERATED_DIR.resolve())) or not target.is_file():
+                    self.send_json({"ok": False, "error": "Archivo no encontrado."}, status=404)
+                    return
+                if os.name == "nt":
+                    os.startfile(str(target))  # abre con la aplicación predeterminada de Windows
+                    self.send_json({"ok": True, "file": str(target)})
+                else:
+                    self.send_json({"ok": False, "error": "Apertura nativa solo disponible en Windows."}, status=400)
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)}, status=500)
+            return
+
         if path in ("/api/generate-image", "/api/generate-video"):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
